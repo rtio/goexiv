@@ -7,78 +7,52 @@ on:
   pull_request:
     branches: [ "master" ]
 env:
-  EXIV2_VERSION: 0.27.6
+  EXIV2_VERSION: 0.27.7
 jobs:
   build_test:
     name: Build & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
-        go: [ '1.17', '1.18', '1.19' ]
+        go: [ '1.18.x', 'stable' ]
     steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+
+      - name: Setup Go ${{ matrix.go }}
+        uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: go.sum
 
       - name: Install exiv2 dependencies
-        run: | 
-          sudo cp /etc/apt/sources.list /etc/apt/sources.list~
-          sudo sed -Ei 's/^# deb-src /deb-src /' /etc/apt/sources.list
-          sudo apt update -y
-          sudo apt install -y curl subversion make cmake autoconf pkg-config g++ exifprobe libcurl4-openssl-dev libssh-dev
-          sudo apt build-dep -y exiv2
-
-      - name: Define exiv2 cache
-        id: cache-exiv2
-        uses: actions/cache@v3
-        env:
-          cache-name: cache-exiv2-v${{ env.EXIV2_VERSION }}
-        with:
-          path: ~/gnu/exiv2
-          key: ${{ runner.os }}-exiv2-build-${{ env.cache-name }}
-          restore-keys: |
-            ${{ runner.os }}-exiv2-build-
-
-      - name: Build exiv2 or get it from cache
-        if: ${{ steps.cache-exiv2.outputs.cache-hit != 'true' }}
         run: |
-          mkdir -p ~/gnu/exiv2
-          cd ~/gnu/exiv2
-          curl -L -O https://github.com/Exiv2/exiv2/releases/download/v${EXIV2_VERSION}/exiv2-${EXIV2_VERSION}-Source.tar.gz
-          tar xzf exiv2-${EXIV2_VERSION}-Source.tar.gz
-          cd exiv2-${EXIV2_VERSION}-Source
-          mkdir build
-          cd build
-          cmake ..
-          make
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libexpat1-dev pkg-config zlib1g-dev
 
-      - name: Install exiv2
+      - name: Build and install exiv2
+        shell: bash
         run: |
-          cd ~/gnu/exiv2/exiv2-${EXIV2_VERSION}-Source/build
-          sudo make install
+          exiv2_src="$RUNNER_TEMP/exiv2"
+          mkdir -p "$exiv2_src"
+          curl -fsSL "https://codeload.github.com/Exiv2/exiv2/tar.gz/refs/tags/v${EXIV2_VERSION}" |
+            tar -xz --strip-components=1 -C "$exiv2_src"
+          cmake -S "$exiv2_src" -B "$exiv2_src/build" -DCMAKE_BUILD_TYPE=Release \
+            -DEXIV2_BUILD_SAMPLES=OFF -DEXIV2_BUILD_EXIV2_COMMAND=OFF
+          cmake --build "$exiv2_src/build" --parallel "$(nproc)"
+          sudo cmake --install "$exiv2_src/build"
           sudo ldconfig
-
-      - name: Checkout the code
-        uses: actions/checkout@v3
-
-      - name: Setup Go ${{ matrix.go-version }}
-        uses: actions/setup-go@v3
-        with:
-          go-version: ${{ matrix.go-version }}
-          cache: true
-
-      - name: Install project dependencies
-        run: go get .
+          pkg-config --modversion exiv2
 
       - name: Build project
-        run: go build -v ./...
+        run: go build -mod=readonly -v ./...
 
       - name: Test project
-        run: go test -v ./...
-
-      - name: Run test/coverage
-        run: |
-          go test -v ./... -covermode=atomic -coverprofile cover.out
+        run: go test -mod=readonly -v -covermode=atomic -coverprofile cover.out ./...
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
+        if: matrix.go == 'stable'
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: cover.out

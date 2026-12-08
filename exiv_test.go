@@ -498,11 +498,6 @@ func Test_GetBytes_Goroutine(t *testing.T) {
 
 			bytesAfter := img.GetBytes()
 			assert.NotEmpty(t, bytesAfter)
-
-			// if this line is removed, then the test will likely fail
-			// with segmentation violation.
-			// so far we couldn't come up with a better solution.
-			runtime.KeepAlive(img)
 		}(i)
 	}
 
