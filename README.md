@@ -40,7 +40,12 @@ The installation process for other operating systems should be similar.
 Basic usage:
 
 ```
-import "github.com/rtio/goexiv"
+import (
+    "fmt"
+    "runtime"
+
+    "github.com/rtio/goexiv"
+)
 
 // Open an image from disk
 goexivImg, err := goexiv.Open("/path/to/image.jpg")
@@ -74,6 +79,9 @@ if err != nil {
 
 fmt.Println(userComment)
 // "A comment. Might be a JSON string. Можно писать и по-русски!"
+
+// Keep the image alive until the metadata read has finished.
+runtime.KeepAlive(goexivImg)
 ```
 
 Changing the image metadata in memory and returning the updated image (an approach fit for a web service):
