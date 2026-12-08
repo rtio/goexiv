@@ -139,6 +139,7 @@ func (i *Image) ReadMetadata() error {
 	var cerr *C.Exiv2Error
 
 	C.exiv2_image_read_metadata(i.img, &cerr)
+	runtime.KeepAlive(i)
 
 	if cerr != nil {
 		err := makeError(cerr)
@@ -237,6 +238,7 @@ func (i *Image) SetMetadataString(f MetadataFormat, key, value string) error {
 	default:
 		return errors.New("invalid metadata type")
 	}
+	runtime.KeepAlive(i)
 
 	if cerr != nil {
 		err := makeError(cerr)
@@ -271,6 +273,7 @@ func (i *Image) SetMetadataShort(f MetadataFormat, key, value string) error {
 	default:
 		return errors.New("invalid metadata type")
 	}
+	runtime.KeepAlive(i)
 
 	if cerr != nil {
 		err := makeError(cerr)
@@ -302,6 +305,7 @@ func (i *Image) StripKey(f MetadataFormat, key string) error {
 	default:
 		return errors.New("invalid metadata format")
 	}
+	runtime.KeepAlive(i)
 
 	if cErr != nil {
 		err := makeError(cErr)
