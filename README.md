@@ -53,6 +53,11 @@ if err != nil {
     return err
 }
 
+// Load existing metadata so the writes preserve other tags.
+if err := goexivImg.ReadMetadata(); err != nil {
+    return err
+}
+
 // Write an EXIF comment
 err = goexivImg.SetMetadataString(goexiv.EXIF, "Exif.Photo.UserComment", "A comment. Might be a JSON string. Можно писать и по-русски!")
 if err != nil {
@@ -61,12 +66,6 @@ if err != nil {
 
 // Write an EXIF short integer
 err = goexivImg.SetMetadataShort(goexiv.EXIF, "Exif.Photo.ExposureProgram", "2")
-if err != nil {
-    return err
-}
-
-// Read metadata
-err = goexivImg.ReadMetadata()
 if err != nil {
     return err
 }
@@ -90,6 +89,11 @@ Changing the image metadata in memory and returning the updated image (an approa
 // Say we have an image in memory: var img []byte
 goexivImg, err := goexiv.OpenBytes(img)
 if err != nil {
+    return err
+}
+
+// Load existing metadata so the write preserves other tags.
+if err := goexivImg.ReadMetadata(); err != nil {
     return err
 }
 
