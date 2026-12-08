@@ -15,12 +15,12 @@ It is based on https://github.com/abustany/goexiv and https://github.com/gitschn
 
 ## Requirements
 
-A [libexiv2](http://www.exiv2.org) library v0.27 is required (this might also work with newer versions, but it hasn't been tested).
+Go 1.18 or later with cgo enabled and [libexiv2](https://www.exiv2.org) 0.27 are required. CI builds and tests against 0.27.7. The C++ API used by these bindings changed in 0.28.
 
 On Ubuntu, libexiv2 can be installed from the package manager (`sudo apt install libexiv2-dev`), but there is no guarantee it comes with the version needed.
 So it is safer to install it manually:
 
-* Download and unpack the library from `https://github.com/Exiv2/exiv2/releases/tag/v0.27.2`
+* Download and unpack the [Exiv2 0.27.7 source release](https://github.com/Exiv2/exiv2/releases/tag/v0.27.7).
 * Install the library (the steps are taken from libexiv2 README):
     ```
     mkdir build && cd build
@@ -34,14 +34,18 @@ So it is safer to install it manually:
 Now the Go code in this project can interface with the libexiv2 library.
 
 The installation process for other operating systems should be similar.
-Also, this library is tested with `golang:1.13-alpine` docker image, where the correct version of libexiv2 is installed with `apk --update add exiv2-dev`.
 
 ## Usage
 
 Basic usage:
 
 ```
-import "github.com/rtio/goexiv"
+import (
+    "fmt"
+    "runtime"
+
+    "github.com/rtio/goexiv"
+)
 
 // Open an image from disk
 goexivImg, err := goexiv.Open("/path/to/image.jpg")
@@ -49,20 +53,19 @@ if err != nil {
     return err
 }
 
+// Load existing metadata so the writes preserve other tags.
+if err := goexivImg.ReadMetadata(); err != nil {
+    return err
+}
+
 // Write an EXIF comment
-err = goexivImg.SetMetadataString("exif", "Exif.Photo.UserComment", "A comment. Might be a JSON string. Можно писать и по-русски!")
+err = goexivImg.SetMetadataString(goexiv.EXIF, "Exif.Photo.UserComment", "A comment. Might be a JSON string. Можно писать и по-русски!")
 if err != nil {
     return err
 }
 
 // Write an EXIF short integer
-err = goexivImg.SetMetadataShort("exif", "Exif.Photo.ExposureProgram", "2")
-if err != nil {
-    return err
-}
-
-// Read metadata
-err = goexivImg.ReadMetadata()
+err = goexivImg.SetMetadataShort(goexiv.EXIF, "Exif.Photo.ExposureProgram", "2")
 if err != nil {
     return err
 }
@@ -76,8 +79,7 @@ if err != nil {
 fmt.Println(userComment)
 // "A comment. Might be a JSON string. Можно писать и по-русски!"
 
-// It is advisable to insert this line at the end of `goexivImg` lifecycle.  
-// see exiv_test.go:Test_GetBytes_Goroutine
+// Keep the image alive until the metadata read has finished.
 runtime.KeepAlive(goexivImg)
 ```
 
@@ -90,8 +92,13 @@ if err != nil {
     return err
 }
 
+// Load existing metadata so the write preserves other tags.
+if err := goexivImg.ReadMetadata(); err != nil {
+    return err
+}
+
 // Write an IPTC comment
-err = goexivImg.SetMetadataString("iptc", "Iptc.Application2.Caption", "A comment. Might be a JSON string.")
+err = goexivImg.SetMetadataString(goexiv.IPTC, "Iptc.Application2.Caption", "A comment. Might be a JSON string.")
 if err != nil {
     return err
 }

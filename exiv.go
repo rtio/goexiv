@@ -56,13 +56,15 @@ func makeImage(cimg *C.Exiv2Image, bytesPtr unsafe.Pointer) *Image {
 		img:           cimg,
 	}
 
-	runtime.SetFinalizer(img, func(x *Image) {
-		C.exiv2_image_free(x.img)
+	runtime.SetFinalizer(
+		img, func(x *Image) {
+			C.exiv2_image_free(x.img)
 
-		if x.bytesArrayPtr != nil {
-			C.free(x.bytesArrayPtr)
-		}
-	})
+			if x.bytesArrayPtr != nil {
+				C.free(x.bytesArrayPtr)
+			}
+		},
+	)
 
 	return img
 }
@@ -130,9 +132,14 @@ func SetLogMsgLevel(level LogMsgLevel) {
 
 // ReadMetadata reads the metadata of an Image
 func (i *Image) ReadMetadata() error {
+	if i.img == nil {
+		return errors.New("image instance is not initialized: underlying C structure is nil")
+	}
+
 	var cerr *C.Exiv2Error
 
 	C.exiv2_image_read_metadata(i.img, &cerr)
+	runtime.KeepAlive(i)
 
 	if cerr != nil {
 		err := makeError(cerr)
@@ -146,33 +153,71 @@ func (i *Image) ReadMetadata() error {
 // GetBytes returns an image contents.
 // If its metadata has been changed, the changes are reflected here.
 func (i *Image) GetBytes() []byte {
+	if i.img == nil {
+		return nil
+	}
+
 	size := C.exiv_image_get_size(i.img)
 	ptr := C.exiv_image_get_bytes_ptr(i.img)
 
-	return C.GoBytes(unsafe.Pointer(ptr), C.int(size))
+	if ptr == nil || size <= 0 {
+		return nil
+	}
+
+	result := C.GoBytes(unsafe.Pointer(ptr), C.int(size))
+
+	runtime.KeepAlive(i) // Prevent GC from freeing the C structure prematurely
+
+	return result
 }
 
 // PixelWidth returns the width of the image in pixels
 func (i *Image) PixelWidth() int64 {
-	return int64(C.exiv2_image_get_pixel_width(i.img))
+	if i.img == nil {
+		return 0
+	}
+	result := int64(C.exiv2_image_get_pixel_width(i.img))
+
+	runtime.KeepAlive(i)
+
+	return result
 }
 
 // PixelHeight returns the height of the image in pixels
 func (i *Image) PixelHeight() int64 {
-	return int64(C.exiv2_image_get_pixel_height(i.img))
+	if i.img == nil {
+		return 0
+	}
+	result := int64(C.exiv2_image_get_pixel_height(i.img))
+
+	runtime.KeepAlive(i)
+
+	return result
 }
 
 // ICCProfile returns the ICC profile or nil if the image doesn't has one.
 func (i *Image) ICCProfile() []byte {
+	if i.img == nil {
+		return nil
+	}
+
 	size := C.int(C.exiv2_image_icc_profile_size(i.img))
 	if size <= 0 {
 		return nil
 	}
-	return C.GoBytes(unsafe.Pointer(C.exiv2_image_icc_profile(i.img)), size)
+	result := C.GoBytes(unsafe.Pointer(C.exiv2_image_icc_profile(i.img)), size)
+
+	runtime.KeepAlive(i)
+
+	return result
 }
 
-// SetMetadataString Sets an exif or iptc key with a given string value
+// SetMetadataString sets an EXIF, IPTC, or XMP key to a string value.
 func (i *Image) SetMetadataString(f MetadataFormat, key, value string) error {
+	if i.img == nil {
+		return errors.New("image instance is not initialized: underlying C structure is nil")
+	}
+
 	cKey := C.CString(key)
 	cValue := C.CString(value)
 
@@ -193,6 +238,7 @@ func (i *Image) SetMetadataString(f MetadataFormat, key, value string) error {
 	default:
 		return errors.New("invalid metadata type")
 	}
+	runtime.KeepAlive(i)
 
 	if cerr != nil {
 		err := makeError(cerr)
@@ -203,8 +249,12 @@ func (i *Image) SetMetadataString(f MetadataFormat, key, value string) error {
 	return nil
 }
 
-// SetMetadataShort Sets an exif or iptc key with a given short value
+// SetMetadataShort sets an EXIF or IPTC key to a short value.
 func (i *Image) SetMetadataShort(f MetadataFormat, key, value string) error {
+	if i.img == nil {
+		return errors.New("image instance is not initialized: underlying C structure is nil")
+	}
+
 	cKey := C.CString(key)
 	cValue := C.CString(value)
 
@@ -223,6 +273,7 @@ func (i *Image) SetMetadataShort(f MetadataFormat, key, value string) error {
 	default:
 		return errors.New("invalid metadata type")
 	}
+	runtime.KeepAlive(i)
 
 	if cerr != nil {
 		err := makeError(cerr)
@@ -235,6 +286,10 @@ func (i *Image) SetMetadataShort(f MetadataFormat, key, value string) error {
 
 // StripKey removes a key from the metadata
 func (i *Image) StripKey(f MetadataFormat, key string) error {
+	if i.img == nil {
+		return errors.New("image instance is not initialized: underlying C structure is nil")
+	}
+
 	ckey := C.CString(key)
 	defer C.free(unsafe.Pointer(ckey))
 
@@ -250,6 +305,7 @@ func (i *Image) StripKey(f MetadataFormat, key string) error {
 	default:
 		return errors.New("invalid metadata format")
 	}
+	runtime.KeepAlive(i)
 
 	if cErr != nil {
 		err := makeError(cErr)

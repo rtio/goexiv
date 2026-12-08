@@ -169,6 +169,7 @@ func (i *Image) IptcStripMetadata(unless []string) error {
 	}()
 
 	C.exiv2_iptc_strip_data(i.img, &cTags[0], C.int(len(cTags)), &cErr)
+	runtime.KeepAlive(i)
 
 	if cErr != nil {
 		err := makeError(cErr)
